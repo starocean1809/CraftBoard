@@ -47,7 +47,13 @@ const Separator = () => <div className="dropdown-menu-separator" />;
 function useOutsideClose(ref: React.RefObject<HTMLElement>, close: () => void) {
   useEffect(() => {
     const on = (e: PointerEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) close();
+      const menu = ref.current;
+      if (!menu || menu.contains(e.target as Node)) return;
+      // A press on the menu's own button is left to that button, which toggles the menu closed.
+      // Closing here as well would make the button re-open it straight away.
+      const anchor = menu.parentElement;
+      if (anchor?.classList.contains("dropdown-anchor") && anchor.contains(e.target as Node)) return;
+      close();
     };
     const t = setTimeout(() => window.addEventListener("pointerdown", on), 0);
     return () => {

@@ -10,6 +10,7 @@ import { Dialogs } from "./ui/Dialogs";
 import { Sidebar } from "./ui/Sidebar";
 import { Embeds, Minimap, StatsPanel, TextEditor, Toast } from "./ui/Overlays";
 import { isLinear } from "./editor/elements";
+import { preloadExportFonts } from "./editor/renderer";
 
 function Hint() {
   const ed = useEditor();
@@ -241,6 +242,7 @@ export default function App() {
     editor.interactiveCanvas = interactiveRef.current;
     editor.resize(window.innerWidth, window.innerHeight);
     editor.restore();
+    const fontTimer = setTimeout(() => void preloadExportFonts(), 1500);
     const onKey = (e: KeyboardEvent) => editor.onKeyDown(e);
     const onKeyUp = (e: KeyboardEvent) => editor.onKeyUp(e);
     const onPaste = (e: ClipboardEvent) => {
@@ -260,16 +262,19 @@ export default function App() {
       const files = Array.from(e.dataTransfer?.files || []);
       const at = editor.toScene(e.clientX, e.clientY);
       for (const f of files) {
-        if (f.type.startsWith("image/")) await editor.insertImageFile(f, at);
+        if (f.type.startsWith("image/")) {
+          if (!editor.state.viewMode) await editor.insertImageFile(f, at);
+        }
         else if (/\.(craftboard|whiteboard|excalidraw|json)$/i.test(f.name) || f.type === "application/json") await editor.loadFile(f);
       }
       const text = !files.length ? e.dataTransfer?.getData("text/plain") : "";
-      if (text) {
+      if (text && !editor.state.viewMode) {
         editor.pointer = at;
         editor.pasteText(text);
       }
     };
     const onBeforeUnload = () => editor.persist();
+    const onPageHide = () => editor.announceLeave();
     const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
     const onScheme = () => editor.emit();
     window.addEventListener("keydown", onKey);
@@ -280,8 +285,10 @@ export default function App() {
     window.addEventListener("dragover", onDragOver);
     window.addEventListener("drop", onDrop);
     window.addEventListener("beforeunload", onBeforeUnload);
+    window.addEventListener("pagehide", onPageHide);
     mq?.addEventListener?.("change", onScheme);
     return () => {
+      clearTimeout(fontTimer);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKeyUp);
       document.removeEventListener("paste", onPaste);
@@ -290,6 +297,7 @@ export default function App() {
       window.removeEventListener("dragover", onDragOver);
       window.removeEventListener("drop", onDrop);
       window.removeEventListener("beforeunload", onBeforeUnload);
+      window.removeEventListener("pagehide", onPageHide);
       mq?.removeEventListener?.("change", onScheme);
     };
   }, []);

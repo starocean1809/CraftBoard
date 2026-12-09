@@ -111,7 +111,7 @@ kbd { font-family: inherit; }
 .avatar { width: 28px; height: 28px; border-radius: 50%; color: #fff; font-size: 13px; font-weight: 600; display: grid; place-items: center; border: 2px solid #fff; margin-left: -6px; }
 
 /* footer */
-.layer-ui__footer { position: absolute; left: 16px; right: 16px; bottom: 16px; height: 36px; display: flex; justify-content: space-between; align-items: center; z-index: 60; }
+.layer-ui__footer { position: absolute; left: 16px; right: 16px; bottom: 16px; height: 36px; display: flex; justify-content: space-between; align-items: center; z-index: 105; } /* above the properties panel, so the zoom menu isn't hidden behind it */
 .layer-ui__footer-left { display: flex; gap: 10px; align-items: center; pointer-events: auto; }
 .layer-ui__footer-right { display: flex; gap: 10px; align-items: center; pointer-events: auto; }
 .zoom-actions, .undo-redo-buttons { display: flex; background: var(--color-surface-low); border-radius: var(--radius-lg); }

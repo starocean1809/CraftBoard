@@ -74,9 +74,17 @@ type Drag =
   | { kind: "erase"; ids: Set<string>; last: Point }
   | { kind: "laser" };
 
-const isTyping = (t: EventTarget | null) => {
+const isTyping = (t: EventTarget | null, key = "") => {
   const el = t as HTMLElement | null;
-  return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable || el.tagName === "SELECT");
+  if (!el) return false;
+  if (el.tagName === "INPUT") {
+    // Sliders, checkboxes and colour pickers keep only the keys they use themselves, so tool
+    // shortcuts still work right after you change the opacity.
+    if (["range", "checkbox", "radio", "color", "button", "submit"].includes((el as HTMLInputElement).type))
+      return key.startsWith("Arrow") || ["Home", "End", "PageUp", "PageDown", " ", "Enter"].includes(key);
+    return true;
+  }
+  return el.tagName === "TEXTAREA" || el.isContentEditable || el.tagName === "SELECT";
 };
 
 export class Editor {
@@ -416,7 +424,7 @@ export class Editor {
   }
 
   // ---------- hit testing ----------
-  hitElement(x: number, y: number, opts: { includeLocked?: boolean } = {}): El | null {
+  hitElement(x: number, y: number, opts: { includeLocked?: boolean; filled?: boolean } = {}): El | null {
     const tol = 10 / this.state.zoom;
     const els = this.live();
     for (let i = els.length - 1; i >= 0; i--) {
@@ -430,7 +438,9 @@ export class Editor {
         }
       }
       const bt = el.boundTextId ? this.getEl(el.boundTextId) : null;
-      if (hitTest(el, x, y, tol, bt)) return el;
+      // "filled": treat an unfilled shape's inside as part of it (used by the bucket tool)
+      const probe = opts.filled && isContainer(el) && el.backgroundColor === "transparent" ? { ...el, backgroundColor: "#000" } : el;
+      if (hitTest(probe, x, y, tol, bt)) return el;
     }
     return null;
   }
@@ -627,7 +637,7 @@ export class Editor {
         this.invalidate();
         return;
       case "bucket": {
-        const hit = this.hitElement(x, y);
+        const hit = this.hitElement(x, y, { filled: true });
         if (hit && hit.type !== "text" && hit.type !== "image") {
           const color = s.backgroundColor !== "transparent" ? s.backgroundColor : s.strokeColor;
           if (hit.type === "freedraw" || isLinear(hit)) this.update([{ ...hit, strokeColor: color }]);
@@ -1776,7 +1786,7 @@ export class Editor {
   }
   async pasteFromClipboardEvent(e: ClipboardEvent) {
     const dt = e.clipboardData;
-    if (!dt) return;
+    if (!dt || this.state.viewMode) return;
     const files = Array.from(dt.files || []).filter((f) => f.type.startsWith("image/"));
     if (files.length) {
       e.preventDefault();
@@ -2011,18 +2021,19 @@ export class Editor {
       downloadBlob(new Blob([exportToSvg(els, this.elements, eo)], { type: "image/svg+xml" }), `${o.name || "drawing"}.svg`);
       return;
     }
-    exportToCanvas(els, this.elements, eo).toBlob(async (blob) => {
-      if (!blob) return;
-      if (kind === "png") downloadBlob(blob, `${o.name || "drawing"}.png`);
-      else {
-        try {
-          await navigator.clipboard.write([new (window as any).ClipboardItem({ "image/png": blob })]);
-          this.showToast("Copied to clipboard as PNG.");
-        } catch {
-          this.showToast("Your browser didn't allow copying the image.");
-        }
-      }
-    }, "image/png");
+    const canvas = exportToCanvas(els, this.elements, eo);
+    const png = new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("PNG export failed"))), "image/png"));
+    if (kind === "png") {
+      png.then((blob) => downloadBlob(blob, `${o.name || "drawing"}.png`)).catch(() => this.showToast("Couldn't create the image."));
+      return;
+    }
+    // Hand the clipboard a promise right away: browsers only allow the write during the click.
+    const CI = (window as any).ClipboardItem;
+    if (!CI || !navigator.clipboard?.write) return this.showToast("Your browser didn't allow copying the image.");
+    navigator.clipboard
+      .write([new CI({ "image/png": png })])
+      .then(() => this.showToast("Copied to clipboard as PNG."))
+      .catch(() => this.showToast("Your browser didn't allow copying the image."));
   }
   async copyAs(kind: "png" | "svg") {
     const has = this.selected().length > 0;
@@ -2263,7 +2274,7 @@ export class Editor {
 
   // ---------- keyboard ----------
   onKeyDown(e: KeyboardEvent) {
-    if (isTyping(e.target)) return;
+    if (isTyping(e.target, e.key)) return;
     const ctrl = e.ctrlKey || e.metaKey;
     const k = e.key.toLowerCase();
     const s = this.state;
@@ -2289,6 +2300,7 @@ export class Editor {
       return;
     }
     if (this.dialog) return;
+    if (s.viewMode && this.isEditingKey(e, ctrl, k)) return;
     if (e.key === "Enter" && !ctrl) {
       if (this.multiPoint) return this.finishMultiPoint();
       const sel = this.selected();
@@ -2373,6 +2385,20 @@ export class Editor {
     };
     if (!e.shiftKey && map[k]) return prevent(e, () => this.setTool(map[k]));
     if (k === "q") return this.set({ toolLocked: !s.toolLocked });
+  }
+  /** Keys that change the drawing. View mode is read-only, so these are ignored there. */
+  private isEditingKey(e: KeyboardEvent, ctrl: boolean, k: string) {
+    if (ctrl) {
+      if (e.key.startsWith("Arrow")) return true; // add linked shape
+      if (e.shiftKey && (e.code === "Period" || e.code === "Comma")) return true; // font size
+      const viewing = ["=", "+", "-", "0", "f", "/", "'", "c", "o", "s", "e"];
+      if (k === "c" && e.altKey) return false; // copy styles
+      return !(viewing.includes(k) || e.code === "Slash" || e.code === "Quote");
+    }
+    if (e.altKey) return false; // zen / view mode / stats / jump between linked shapes
+    if (["Enter", "Delete", "Backspace"].includes(e.key) || e.key.startsWith("Arrow")) return true;
+    if (e.shiftKey && ["h", "v", "x"].includes(k)) return true; // flip, draw to shape
+    return false;
   }
   toggleDrawToShape() {
     const on = !this.drawToShape;
@@ -2466,6 +2492,10 @@ export class Editor {
     this.collaborators = {};
     history.replaceState(null, "", location.pathname);
     this.emit();
+  }
+  /** Tell the other tabs we are gone (tab closed or reloaded) without leaving the session here. */
+  announceLeave() {
+    this.room?.channel.postMessage({ type: "bye", from: this.room.me });
   }
   setRoomName(name: string) {
     if (!this.room) return;
@@ -2567,3 +2597,5 @@ function snapAngle(x0: number, y0: number, x: number, y: number): Point {
 }
 
 export const editor = new Editor();
+// Development builds only: lets automated tests inspect the editor. Removed from production builds.
+if ((import.meta as any).env?.DEV) (window as any).__craftboardEditor = editor;

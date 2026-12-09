@@ -713,6 +713,34 @@ export function exportToCanvas(elements: El[], all: El[], o: ExportOpts): HTMLCa
   return canvas;
 }
 
+/** Bundled font files by font family id, embedded into SVG exports. */
+const EXPORT_FONTS: Record<number, { family: string; file: string }> = {
+  1: { family: "Excalifont", file: "fonts/Excalifont.woff2" },
+  2: { family: "Nunito", file: "fonts/Nunito.woff2" },
+  3: { family: "'Comic Shanns'", file: "fonts/ComicShanns.woff2" },
+  4: { family: "Assistant", file: "fonts/Assistant-Regular.woff2" },
+};
+const exportFontData: Record<number, string> = {};
+
+/** Loads the bundled fonts as data URLs once, so SVG export (which is synchronous) can embed them. */
+export async function preloadExportFonts() {
+  await Promise.all(
+    Object.entries(EXPORT_FONTS).map(async ([id, f]) => {
+      try {
+        const blob = await (await fetch(f.file)).blob();
+        exportFontData[Number(id)] = await new Promise<string>((res, rej) => {
+          const r = new FileReader();
+          r.onload = () => res(r.result as string);
+          r.onerror = () => rej(r.error);
+          r.readAsDataURL(new Blob([blob], { type: "font/woff2" }));
+        });
+      } catch {
+        /* the SVG falls back to the viewer's fonts */
+      }
+    }),
+  );
+}
+
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 export function exportToSvg(elements: El[], all: El[], o: ExportOpts): string {
@@ -727,9 +755,15 @@ export function exportToSvg(elements: El[], all: El[], o: ExportOpts): string {
   svg.setAttribute("width", String(w * o.scale));
   svg.setAttribute("height", String(h * o.scale));
   if (o.dark) svg.setAttribute("filter", "invert(93%) hue-rotate(180deg)");
-  const style = document.createElementNS(NS, "style");
-  style.textContent = `@font-face{font-family:Excalifont;src:url(https://excalidraw.nyc3.cdn.digitaloceanspaces.com/oss/fonts/Excalifont/Excalifont-Regular-a88b72a24fb54c9f94e3b5fdaa7481c9.woff2)}`;
-  svg.appendChild(style);
+  // Embed the bundled fonts the drawing uses, so the SVG looks right anywhere and needs no download.
+  const used = new Set(els.filter((e) => e.type === "text").map((e) => e.fontFamily || 1));
+  if (els.some((e) => e.type === "frame")) used.add(4);
+  const faces = [...used].map((f) => EXPORT_FONTS[f] && exportFontData[f] ? `@font-face{font-family:${EXPORT_FONTS[f].family};src:url(${exportFontData[f]}) format("woff2")}` : "").join("");
+  if (faces) {
+    const style = document.createElementNS(NS, "style");
+    style.textContent = faces;
+    svg.appendChild(style);
+  }
   if (o.background) {
     const r = document.createElementNS(NS, "rect");
     r.setAttribute("width", "100%");

@@ -60,6 +60,7 @@ export function parseFlowchart(src: string) {
 }
 
 export function flowchartToElements(src: string, s: AppState, originX = 0, originY = 0): El[] {
+  if (!/^\s*(%%.*\n\s*)*(graph|flowchart)\b/i.test(src)) throw new Error('Start with "flowchart TD" (or "graph LR"), then one connection per line, like: A[Start] --> B[End]');
   const { dir, nodes, edges } = parseFlowchart(src);
   if (!nodes.length) throw new Error("No nodes found. Try something like: graph TD; A[Start] --> B[End]");
   // levels via longest path from roots

@@ -44,8 +44,11 @@ export function ColorPopover({ value, onChange, onClose, kind, style }: { value:
     const on = (e: PointerEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) onClose();
     };
-    setTimeout(() => window.addEventListener("pointerdown", on), 0);
-    return () => window.removeEventListener("pointerdown", on);
+    const t = setTimeout(() => window.addEventListener("pointerdown", on), 0);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("pointerdown", on);
+    };
   }, [onClose]);
   const hues = ["transparent", "white", "gray", "bronze", "red", "pink", "grape", "violet", "blue", "cyan", "teal", "green", "yellow", "orange", "black"];
   const shadeIdx = kind === "stroke" ? 4 : kind === "canvas" ? 0 : 1;
