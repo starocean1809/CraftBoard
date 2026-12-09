@@ -1,0 +1,29 @@
+# CraftBoard - only the source code and docs are tracked.
+# Everything else in this folder (captures, checks, research notes, logs) stays local.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/LICENSE
+!/THIRD_PARTY_NOTICES.md
+!/docs/
+!/app/
+!/launcher/
+
+# Built launcher: published as a GitHub Release download, rebuild with launcher\build-launcher.ps1
+CraftBoard.bat
+
+# Dependencies and build output (recreate with: npm install && npm run build)
+node_modules/
+/app/dist/
+
+# Editor / OS junk
+.vscode/
+.idea/
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+desktop.ini
+.env
+.env.*
