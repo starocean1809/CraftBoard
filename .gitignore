@@ -9,9 +9,8 @@
 !/docs/
 !/app/
 !/launcher/
+!/CraftBoard.bat
 
-# Built launcher: published as a GitHub Release download, rebuild with launcher\build-launcher.ps1
-CraftBoard.bat
 
 # Dependencies and build output (recreate with: npm install && npm run build)
 node_modules/

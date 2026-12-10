@@ -1,4 +1,4 @@
-﻿# CraftBoard
+# CraftBoard
 
 A hand-drawn style whiteboard that runs entirely on your own computer. Sketch diagrams, flowcharts and wireframes, then save them as **workflows** you can open again any time. No account, no cloud, no tracking: your drawings never leave your machine.
 
@@ -24,7 +24,7 @@ A hand-drawn style whiteboard that runs entirely on your own computer. Sketch di
 
 ### Option 1: Windows, one file, nothing to install (for everyone)
 
-1. Go to the [latest release](https://github.com/starocean1809/CraftBoard/releases/latest) and download **`CraftBoard.bat`** (under *Assets*).
+1. **[Download CraftBoard.bat](https://github.com/starocean1809/CraftBoard/raw/main/CraftBoard.bat)** (about 0.4 MB). If your browser asks, choose *Keep*.
 2. Double-click `CraftBoard.bat`.
    - If Windows shows *"Windows protected your PC"*, click **More info**, then **Run anyway**. This appears for any downloaded script that isn't signed.
 3. CraftBoard opens in your web browser at `http://localhost:5178/`. Keep the small black window open while you draw. Close it to stop CraftBoard.
@@ -64,7 +64,7 @@ After `npm run build` in `app`, run this from the repository root:
 powershell -NoProfile -ExecutionPolicy Bypass -File launcher\build-launcher.ps1
 ```
 
-It writes `CraftBoard.bat` (about 0.4 MB): the launcher text from `launcher/launcher_header.bat`, followed by a base64 zip of `launcher/serve.ps1`, `app/dist` and the license files. Upload that file to a GitHub release.
+It writes `CraftBoard.bat` (about 0.4 MB): the launcher text from `launcher/launcher_header.bat`, followed by a base64 zip of `launcher/serve.ps1`, `app/dist` and the license files. Commit the rebuilt `CraftBoard.bat` so the download link above serves the new version.
 
 ## Project layout
 
@@ -75,6 +75,7 @@ app/                 React + TypeScript source (Vite)
   public/fonts/      bundled fonts and their licenses
 launcher/            Windows launcher: local server, header and build script
 docs/screenshots/    images used in this README
+CraftBoard.bat       the ready-to-run Windows launcher (built from the above)
 ```
 
 ## Keyboard shortcuts
